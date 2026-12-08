@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "MediSlot",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:5000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 Login patient (saves token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"token\", pm.response.json().token);",
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"p1@test.com\",\n  \"password\": \"secret123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/auth/login",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2 Login doctor (saves doctorToken)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"doctorToken\", pm.response.json().token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"doctor@medislot.com\",\n  \"password\": \"doctor123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/auth/login",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3 GET doctors (X-Cache header)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().doctors;",
+              "pm.collectionVariables.set(\"doctorId\", d[0]._id);",
+              "pm.collectionVariables.set(\"doctor3Id\", d[2]._id);",
+              "console.log(\"X-Cache:\", pm.response.headers.get(\"X-Cache\"), pm.response.responseTime + \" ms\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/doctors",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "doctors"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4 Doctor toggle availability (clears cache)",
+      "event": [],
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{doctorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base}}/doctors/{{doctor3Id}}",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "doctors",
+            "{{doctor3Id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5 POST appointment -> 201 (random free slot)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const slots = [\"09:00\",\"09:30\",\"10:00\",\"10:30\",\"11:00\",\"11:30\",\"12:00\",\"12:30\"];",
+              "const d = new Date(Date.now() + (15 + Math.floor(Math.random()*300)) * 86400000);",
+              "pm.collectionVariables.set(\"bookDate\", d.toISOString().slice(0,10));",
+              "pm.collectionVariables.set(\"bookSlot\", slots[Math.floor(Math.random()*8)]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"doctorId\": \"{{doctorId}}\",\n  \"date\": \"{{bookDate}}\",\n  \"timeSlot\": \"{{bookSlot}}\",\n  \"visitType\": \"video\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/appointments",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "appointments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6 POST same slot again -> 409",
+      "event": [],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"doctorId\": \"{{doctorId}}\",\n  \"date\": \"{{bookDate}}\",\n  \"timeSlot\": \"{{bookSlot}}\",\n  \"visitType\": \"video\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/appointments",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "appointments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7 GET my appointments",
+      "event": [],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base}}/appointments/my",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "appointments",
+            "my"
+          ]
+        }
+      }
+    }
+  ]
+}
